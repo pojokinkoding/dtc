@@ -288,27 +288,41 @@ $(document).ready(function () {
         return type === 'TIME CHECK' || type === 'F/PROOF';
     }
 
+    function calcDecimalPlaces(str) {
+        const s = String(str || '');
+        const idx = s.indexOf('.');
+        return idx >= 0 ? Math.min(4, s.length - idx - 1) : 1;
+    }
+
     function masterCheckpointRow(index, checkpoint = {}) {
         const imageText = checkpoint.reference_image ? `<a href="${checkpoint.reference_image}" target="_blank" style="color:#60a5fa;">Current image</a>` : '';
         const checkpointType = checkpoint.checkpoint_type || 'Qualitative';
         let tolVal = '';
+        let isAsymmetric = false;
         if (checkpoint.target_value !== undefined && checkpoint.target_value !== null && checkpoint.target_value !== '' &&
             checkpoint.usl !== undefined && checkpoint.usl !== null && checkpoint.usl !== '') {
             let t = parseFloat(checkpoint.target_value);
             let u = parseFloat(checkpoint.usl);
+            let l = (checkpoint.lsl !== undefined && checkpoint.lsl !== null && checkpoint.lsl !== '') ? parseFloat(checkpoint.lsl) : NaN;
             if (!isNaN(t) && !isNaN(u) && u >= t) {
                 tolVal = formatDec1(u - t);
+                if (!isNaN(l) && Math.abs((t - l) - (u - t)) > 0.001) {
+                    isAsymmetric = true;
+                }
+            } else if (!isNaN(t) && !isNaN(l)) {
+                isAsymmetric = true;
             }
         }
+        const manualAttr = isAsymmetric ? ' data-manual="1"' : '';
         return `<tr data-existing-image="${checkpoint.reference_image || ''}">
             <td class="master-cp-number" style="padding:6px 4px; text-align:center; color:var(--text-muted); font-weight:bold;"></td>
             <td style="padding:6px 4px;"><input class="form-control master-cp-name" value="${checkpoint.checkpoint_name || ''}" placeholder="e.g. Suhu / Dimensi" style="width:100%; padding:6px 8px; font-size:11.5px;"></td>
             <td style="padding:6px 4px;"><select class="form-control master-cp-type" style="width:100%; padding:6px; font-size:11px;"><option value="Qualitative" ${checkpointType === 'Qualitative' ? 'selected' : ''}>Qualitative</option><option value="Quantitative" ${checkpointType === 'Quantitative' ? 'selected' : ''}>Quantitative</option></select></td>
             <td style="padding:6px 4px;"><input class="form-control master-cp-spec" value="${checkpoint.spec_value || ''}" placeholder="e.g. OK / Max 5s" style="width:100%; padding:6px 8px; font-size:11.5px;"></td>
-            <td style="padding:6px 4px;"><input type="number" step="0.1" class="form-control master-cp-target" value="${formatDec1(checkpoint.target_value)}" placeholder="Target" style="width:100%; text-align:center; padding:6px 4px; font-size:11.5px; color:#34d399; font-weight:bold;"></td>
-            <td style="padding:6px 4px;"><input type="number" step="0.1" class="form-control master-cp-tol" value="${tolVal}" placeholder="±" title="Toleransi simetris (±): otomatis mengisi LSL & USL yang masih kosong. Untuk toleransi tidak simetris (mis. +0.6/-0.2), isi kolom LSL & USL langsung" style="width:100%; text-align:center; padding:6px 4px; font-size:11.5px; border-color:rgba(167,139,250,0.6); color:#a78bfa;"></td>
-            <td style="padding:6px 4px;"><input type="number" step="0.1" class="form-control master-cp-lsl" value="${formatDec1(checkpoint.lsl)}" placeholder="LSL" style="width:100%; text-align:center; padding:6px 4px; font-size:11.5px; color:#f87171;"></td>
-            <td style="padding:6px 4px;"><input type="number" step="0.1" class="form-control master-cp-usl" value="${formatDec1(checkpoint.usl)}" placeholder="USL" style="width:100%; text-align:center; padding:6px 4px; font-size:11.5px; color:#60a5fa;"></td>
+            <td style="padding:6px 4px;"><input type="number" step="any" class="form-control master-cp-target" value="${formatDec1(checkpoint.target_value)}" placeholder="Target" style="width:100%; text-align:center; padding:6px 4px; font-size:11.5px; color:#34d399; font-weight:bold;"></td>
+            <td style="padding:6px 4px;"><input type="number" step="any" class="form-control master-cp-tol" value="${tolVal}" placeholder="±" title="Toleransi simetris (±): otomatis menghitung LSL & USL. Untuk toleransi tidak simetris (mis. +0.5/-0.2), ubah LSL / USL langsung secara manual" style="width:100%; text-align:center; padding:6px 4px; font-size:11.5px; border-color:rgba(167,139,250,0.6); color:#a78bfa;"></td>
+            <td style="padding:6px 4px;"><input type="number" step="any" class="form-control master-cp-lsl"${manualAttr} value="${formatDec1(checkpoint.lsl)}" placeholder="LSL" style="width:100%; text-align:center; padding:6px 4px; font-size:11.5px; color:#f87171;"></td>
+            <td style="padding:6px 4px;"><input type="number" step="any" class="form-control master-cp-usl"${manualAttr} value="${formatDec1(checkpoint.usl)}" placeholder="USL" style="width:100%; text-align:center; padding:6px 4px; font-size:11.5px; color:#60a5fa;"></td>
             <td style="padding:6px 4px;"><input type="file" accept="image/png,image/jpeg,image/gif" class="master-cp-image" style="font-size:10px; width:100%; max-width:160px;"><div class="master-cp-current-image" style="font-size:10px; margin-top:2px;">${imageText}</div></td>
             <td style="padding:6px 4px; text-align:center;"><button type="button" class="btn-remove-master-cp" title="Hapus checkpoint" style="color:#f87171; background:none; border:0; cursor:pointer; font-size:13px; padding:4px;"><i class="fa-solid fa-trash"></i></button></td>
         </tr>`;
@@ -325,26 +339,44 @@ $(document).ready(function () {
         const isQuantitative = $row.find('.master-cp-type').val() === 'Quantitative';
         const $limits = $row.find('.master-cp-lsl, .master-cp-target, .master-cp-tol, .master-cp-usl');
         $limits.prop('disabled', !isQuantitative);
-        if (!isQuantitative) $limits.val('');
+        if (!isQuantitative) $limits.val('').removeAttr('data-manual');
         $limits.css('opacity', isQuantitative ? '1' : '0.4');
     }
 
-    // Auto calculate LSL & USL from Target and Tolerance in checkpoint row.
-    // Hanya mengisi kolom LSL/USL yang masih kosong agar tidak merusak spec
-    // asimetris (mis. 30.0 +0.6/-0.2) yang diisi manual.
+    // Track manual edits on LSL / USL so asymmetric tolerances (e.g. +0.5 / -0.2) are preserved
+    $(document).on('input', '.master-cp-lsl, .master-cp-usl', function () {
+        if ($(this).val() === '') {
+            $(this).removeAttr('data-manual');
+        } else {
+            $(this).attr('data-manual', '1');
+        }
+    });
+
+    // Auto calculate LSL & USL from Target and Tolerance (±) in checkpoint row.
+    // Editing ± always recalculates both LSL & USL symmetrically; editing Target preserves manually overridden LSL/USL.
     $(document).on('input', '.master-cp-target, .master-cp-tol', function () {
         const $row = $(this).closest('tr');
+        const isTolEdit = $(this).hasClass('master-cp-tol');
+        const $lsl = $row.find('.master-cp-lsl');
+        const $usl = $row.find('.master-cp-usl');
+
+        if (isTolEdit) {
+            $lsl.removeAttr('data-manual');
+            $usl.removeAttr('data-manual');
+        }
+
         const targetStr = $row.find('.master-cp-target').val();
         const tolStr = $row.find('.master-cp-tol').val();
         if (targetStr !== '' && tolStr !== '') {
             const target = parseFloat(targetStr);
             const tol = parseFloat(tolStr);
             if (!isNaN(target) && !isNaN(tol)) {
-                if ($row.find('.master-cp-lsl').val() === '') {
-                    $row.find('.master-cp-lsl').val((target - tol).toFixed(1));
+                const dec = Math.max(1, calcDecimalPlaces(targetStr), calcDecimalPlaces(tolStr));
+                if (!$lsl.attr('data-manual')) {
+                    $lsl.val((target - tol).toFixed(dec));
                 }
-                if ($row.find('.master-cp-usl').val() === '') {
-                    $row.find('.master-cp-usl').val((target + tol).toFixed(1));
+                if (!$usl.attr('data-manual')) {
+                    $usl.val((target + tol).toFixed(dec));
                 }
 
                 const $spec = $row.find('.master-cp-spec');

@@ -584,12 +584,14 @@ try {
         // Floating Control Bar for Web View
         echo '<div class="no-print-bar no-print">';
         echo '<div><strong style="font-size: 14px;"><i class="fa-solid fa-file-pdf" style="color:#ef4444; margin-right:6px;"></i> DTC Monthly Performance Report PDF Preview</strong></div>';
-        echo '<div style="display:flex; gap:10px;">';
-        echo '<button class="btn-print" onclick="window.print()"><i class="fa-solid fa-print"></i> Save as PDF / Print</button>';
+        echo '<div style="display:flex; gap:10px; align-items:center;">';
+        echo '<button id="btn-direct-download-pdf" class="btn-print" style="background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff; border:none; padding:8px 16px; border-radius:6px; font-weight:700; cursor:pointer;" onclick="downloadPdfDirect()"><i class="fa-solid fa-file-arrow-down"></i> Download PDF</button>';
+        echo '<button class="btn-print" style="background:linear-gradient(135deg,#0284c7,#0369a1); color:#fff; border:none; padding:8px 14px; border-radius:6px; font-weight:700; cursor:pointer;" onclick="window.print()"><i class="fa-solid fa-print"></i> Print</button>';
         echo '<button style="background:rgba(255,255,255,0.15); color:#fff; border:1px solid rgba(255,255,255,0.2); padding:8px 14px; border-radius:6px; cursor:pointer;" onclick="window.close()">Close Window</button>';
         echo '</div>';
         echo '</div>';
 
+        echo '<div id="pdf-export-root">';
         // Title Header Banner
         echo '<div class="title-card">';
         echo '<h2 style="margin:0; font-size: 18px; color: #38bdf8; text-transform: uppercase;">SYSTEM DIGITAL TIME CHECK (DTC)</h2>';
@@ -869,7 +871,34 @@ try {
             echo '</div>'; // end sec-card
         }
 
-        echo '<script>setTimeout(function(){ window.print(); }, 600);</script>';
+        echo '</div>'; // end #pdf-export-root
+
+        $pdfFilename = "DTC_Monthly_Performance_" . ($targetSection ? preg_replace('/[^A-Za-z0-9_-]+/', '_', $targetSection) : "All_Stations") . "_{$month}.pdf";
+        echo '<script src="../../../assets/js/jquery-3.7.1.min.js"></script>';
+        echo '<script src="../../../assets/js/kendo.all.min.js"></script>';
+        echo '<script>';
+        echo 'function downloadPdfDirect() {';
+        echo '  var btn = document.getElementById("btn-direct-download-pdf");';
+        echo '  if (!window.kendo || !kendo.drawing || !kendo.drawing.drawDOM) { window.print(); return; }';
+        echo '  if (btn) { btn.disabled = true; btn.innerHTML = "<i class=\\"fa-solid fa-circle-notch fa-spin\\"></i> Generating PDF..."; }';
+        echo '  kendo.drawing.drawDOM($("#pdf-export-root"), {';
+        echo '    paperSize: "A4",';
+        echo '    landscape: true,';
+        echo '    margin: { top: "0.5cm", left: "0.5cm", right: "0.5cm", bottom: "0.5cm" },';
+        echo '    scale: 0.62,';
+        echo '    multiPage: true';
+        echo '  }).then(function(group) {';
+        echo '    return kendo.drawing.exportPDF(group, { paperSize: "A4", landscape: true, multiPage: true });';
+        echo '  }).done(function(dataURI) {';
+        echo '    kendo.saveAs({ dataURI: dataURI, fileName: ' . json_encode($pdfFilename) . ' });';
+        echo '    if (btn) { btn.disabled = false; btn.innerHTML = "<i class=\\"fa-solid fa-file-arrow-down\\"></i> Download PDF"; }';
+        echo '  }).fail(function() {';
+        echo '    if (btn) { btn.disabled = false; btn.innerHTML = "<i class=\\"fa-solid fa-file-arrow-down\\"></i> Download PDF"; }';
+        echo '    alert("Gagal membuat file PDF langsung, gunakan tombol Print -> Save as PDF.");';
+        echo '    window.print();';
+        echo '  });';
+        echo '}';
+        echo '</script>';
         echo '</body></html>';
         exit;
     }

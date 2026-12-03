@@ -313,6 +313,9 @@ if ($param_id > 0) {
                 <a href="Script/php/dtc/c_missing_data_monthly_report.php?format=excel&month=<?= urlencode($month) ?>&param_id=<?= intval($param_id) ?><?= $checkpoint_id > 0 ? '&checkpoint_id=' . $checkpoint_id : '' ?>" target="_blank" title="Export Laporan DTC ke Excel (.xls)" style="background: linear-gradient(135deg, #10b981, #047857); color: white; border: 1px solid rgba(52, 211, 153, 0.5); padding: 4px 14px; border-radius: 6px; font-size: 12px; font-weight: 800; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(16,185,129,0.35); transition: all 0.2s ease;">
                     <i class="fa-solid fa-file-excel"></i> Export to Excel
                 </a>
+                <button id="btn-dtc-detail-spec-history" type="button" title="Lihat History Perubahan Master Spec Item Ini" style="background: rgba(139, 92, 246, 0.2); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.45); padding: 4px 12px; border-radius: 6px; font-size: 12px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s ease;">
+                    <i class="fa-solid fa-clock-rotate-left"></i> History Spec
+                </button>
             </div>
         </div>
         <div class="header-grid" style="grid-template-columns: 1fr 1.2fr 1fr <?= $headerData['measuring_item'] === 'Quantitative' ? '1.5fr ' : '' ?>auto; gap: 15px;">
@@ -790,3 +793,17 @@ if ($param_id > 0) {
         window.isAdmin = isAdmin;
         window.currentIsAdmin = isAdmin;
     </script>
+<?php require_once __DIR__ . '/modal_spec_history.php'; ?>
+<script>
+document.addEventListener('click', function (e) {
+    const btn = e.target.closest('#btn-dtc-detail-spec-history');
+    if (!btn) return;
+    if (typeof window.openSpecHistoryModal === 'function') {
+        window.openSpecHistoryModal({
+            spec_id: <?= intval($headerData['spec_id'] ?? 0) ?>,
+            parameter_id: <?= intval($param_id) ?>,
+            subtitle: <?= json_encode('<strong style="color:#f8fafc;">' . htmlspecialchars($headerData['model_name'] ?? '', ENT_QUOTES) . '</strong> &mdash; ' . htmlspecialchars($headerData['item_check_name'] ?? '', ENT_QUOTES) . ' <span style="color:#64748b;">[' . htmlspecialchars($headerData['line_name'] ?? '', ENT_QUOTES) . ' &bull; ' . htmlspecialchars($headerData['section_name'] ?? '', ENT_QUOTES) . ']</span>') ?>
+        });
+    }
+});
+</script>

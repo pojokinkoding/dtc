@@ -238,6 +238,9 @@ $isSupervisorRole = (strpos($currentUserRole, 'supervisor') !== false);
 
     <div class="header-actions">
         <div class="btn-group-rich" style="display: flex; gap: 8px; align-items: center;">
+            <button id="btn-dtc-list-spec-history" type="button" title="History Perubahan Master Spec Bulan Ini" style="height: 36px; padding: 0 12px; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; background: rgba(139, 92, 246, 0.18); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.45); border-radius: 6px; cursor: pointer; transition: all 0.2s;">
+                <i class="fa-solid fa-clock-rotate-left"></i> History Spec
+            </button>
             <?php if (!$isSupervisorRole): ?>
             <button id="btn-open-bulk-input-modal" class="btn-rich-primary" title="Input Bulk Pengukuran Running Model Hari Ini" style="height: 36px; padding: 0 14px; display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); border-radius: 6px; cursor: pointer; transition: all 0.2s;">
                 <i class="fa-solid fa-list-check"></i> Bulk Input Pengukuran
@@ -401,3 +404,25 @@ $isSupervisorRole = (strpos($currentUserRole, 'supervisor') !== false);
 
 <?php require_once __DIR__ . '/modal_bulk_input.php'; ?>
 <?php require_once __DIR__ . '/modal_oos_update.php'; ?>
+<?php require_once __DIR__ . '/modal_spec_history.php'; ?>
+<script>
+document.addEventListener('click', function (e) {
+    const btn = e.target.closest('#btn-dtc-list-spec-history');
+    if (!btn) return;
+    const filterLineEl = document.getElementById('filter-line');
+    const filterSecEl = document.getElementById('filter-section');
+    const globalMonthEl = document.getElementById('global-month-picker');
+    const activeMonth = (filterLineEl && filterLineEl.dataset && filterLineEl.dataset.currentMonth) || (globalMonthEl && globalMonthEl.value) || <?= json_encode(((int)date('H') < 7) ? date('Y-m', strtotime('-1 day')) : date('Y-m')) ?>;
+    const lineName = filterLineEl ? filterLineEl.value : '';
+    const sectionName = filterSecEl ? filterSecEl.value : '';
+    const areaLabel = [lineName || 'All Lines', sectionName || 'All Sections'].join(' • ');
+    if (typeof window.openSpecHistoryModal === 'function') {
+        window.openSpecHistoryModal({
+            month: activeMonth,
+            line_name: lineName,
+            section_name: sectionName,
+            subtitle: 'Periode: <strong style="color:#f8fafc;">' + activeMonth + '</strong> <span style="color:#64748b;">[' + areaLabel + ']</span>'
+        });
+    }
+});
+</script>

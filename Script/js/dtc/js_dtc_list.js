@@ -37,6 +37,7 @@ $(document).ready(function () {
         columns: [
             {
                 data: null,
+                orderable: false,
                 render: function (data, type, row, meta) {
                     return meta.row + 1 + meta.settings._iDisplayStart;
                 }
@@ -129,6 +130,7 @@ $(document).ready(function () {
             },
             {
                 data: null,
+                orderable: false,
                 render: function (data, type, row) {
                     let isQualitative = (row.data_type === 'Time Check' || row.data_type === 'F/Proof');
                     let viewUrl = '';

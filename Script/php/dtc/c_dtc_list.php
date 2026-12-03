@@ -277,6 +277,71 @@ try {
         $limitClause = " LIMIT " . $start . ", " . $length;
     }
 
+    $orderColIdx = isset($_GET['order'][0]['column']) ? (int)$_GET['order'][0]['column'] : 1;
+    $orderDir = (isset($_GET['order'][0]['dir']) && strtolower(trim($_GET['order'][0]['dir'])) === 'asc') ? 'ASC' : 'DESC';
+
+    $dateCondOOSOrder = ($period === 'history')
+        ? " AND DATE_FORMAT(s_o.inspection_date, '%Y-%m') = p.target_month AND (p.target_month < '$currentMonth' OR s_o.inspection_date < '$prodToday') "
+        : " AND DATE_FORMAT(s_o.inspection_date, '%Y-%m') = p.target_month ";
+
+    $oosOrderExpr = "(SELECT COUNT(*)
+        FROM dtc_measurements m_o
+        JOIN dtc_inspection_sessions s_o ON m_o.session_id = s_o.session_id
+        LEFT JOIN dtc_checkpoints c_o ON m_o.checkpoint_id = c_o.checkpoint_id
+        WHERE s_o.parameter_id = p.parameter_id
+          AND s_o.is_active = 1
+          {$dateCondOOSOrder}
+          AND (
+              CASE
+                  WHEN c_o.lsl IS NOT NULL OR c_o.usl IS NOT NULL THEN (
+                      m_o.sample_value IS NOT NULL AND TRIM(m_o.sample_value) != '' AND m_o.sample_value REGEXP '^[0-9.-]+$'
+                      AND (
+                          (c_o.lsl IS NOT NULL AND CAST(m_o.sample_value AS DECIMAL(10,4)) < c_o.lsl)
+                          OR (c_o.usl IS NOT NULL AND CAST(m_o.sample_value AS DECIMAL(10,4)) > c_o.usl)
+                      )
+                  )
+                  WHEN (UPPER(TRIM(COALESCE(p.data_type, spec.data_type))) IN ('TIME CHECK', 'F/PROOF')
+                        OR LOWER(TRIM(COALESCE(p.measuring_item, spec.measuring_item))) = 'qualitative') THEN (
+                      UPPER(TRIM(m_o.sample_value)) = 'NG'
+                  )
+                  ELSE (
+                      (UPPER(TRIM(m_o.sample_value)) = 'NG')
+                      OR (
+                          m_o.sample_value IS NOT NULL AND TRIM(m_o.sample_value) != '' AND m_o.sample_value REGEXP '^[0-9.-]+$'
+                          AND (
+                              (COALESCE(p.lsl, spec.lsl) IS NOT NULL AND CAST(m_o.sample_value AS DECIMAL(10,4)) < COALESCE(p.lsl, spec.lsl))
+                              OR (COALESCE(p.usl, spec.usl) IS NOT NULL AND CAST(m_o.sample_value AS DECIMAL(10,4)) > COALESCE(p.usl, spec.usl))
+                          )
+                      )
+                  )
+              END
+          )
+    )";
+
+    switch ($orderColIdx) {
+        case 1:
+            $orderBySql = "p.target_month $orderDir, p.parameter_id DESC";
+            break;
+        case 2:
+            $orderBySql = "COALESCE(p.line_name, spec.line_name) $orderDir, COALESCE(p.section_name, spec.section_name) $orderDir, p.parameter_id DESC";
+            break;
+        case 3:
+            $orderBySql = "COALESCE(p.model_name, spec.model_name) $orderDir, p.parameter_id DESC";
+            break;
+        case 4:
+            $orderBySql = "COALESCE(p.item_check_name, spec.item_check_name) $orderDir, COALESCE(p.sub_item_check_name, spec.sub_item_check_name) $orderDir, COALESCE(p.process_name, spec.process_name) $orderDir, p.parameter_id DESC";
+            break;
+        case 5:
+            $orderBySql = "$oosOrderExpr $orderDir, p.parameter_id DESC";
+            break;
+        case 6:
+            $orderBySql = "operator_name $orderDir, p.parameter_id DESC";
+            break;
+        default:
+            $orderBySql = "p.target_month DESC, p.parameter_id DESC";
+            break;
+    }
+
     $sql = "SELECT 
                 DATE_FORMAT(STR_TO_DATE(CONCAT(p.target_month, '-01'), '%Y-%m-%d'), '%b %Y') as inspection_month,
                 p.target_month as raw_month,
@@ -304,7 +369,7 @@ try {
             LEFT JOIN dtc_master_dtc_specs spec ON p.spec_id = spec.spec_id
             WHERE 1=1 " . $wherePeriod . $whereSearch . getIPAccessFilterSQL('COALESCE(p.line_name, spec.line_name)', 'COALESCE(p.section_name, spec.section_name)') . "
                 " . getUserAccessFilterSQL('COALESCE(p.line_name, spec.line_name)', 'COALESCE(p.section_name, spec.section_name)') . "
-            ORDER BY p.target_month DESC, p.parameter_id DESC " . $limitClause;
+            ORDER BY " . $orderBySql . " " . $limitClause;
             
     $stmt = $conn->prepare($sql);
     $stmt->execute($queryParams);
